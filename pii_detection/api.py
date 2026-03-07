@@ -10,6 +10,7 @@ from fastapi import Request
 from fastapi.responses import JSONResponse
 from .database import engine, Base
 from .routers import auth, users, files, audit
+from . import schemas
 
 # Add parent directory to path to import file_processor
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -61,6 +62,12 @@ app.include_router(auth.router)
 app.include_router(users.router)
 app.include_router(files.router)
 app.include_router(audit.router)
+
+@app.post("/detect_pii", response_model=schemas.DetectResponse)
+def detect_pii_endpoint(request: schemas.DetectRequest):
+    from .core import detect_and_redact_pii
+    result = detect_and_redact_pii(request.text, mode=request.mode)
+    return result
 
 @app.get("/")
 def read_root():

@@ -67,3 +67,7 @@ coverage.xml
 
 # macOS
 .DS_Store
+
+# Node / Frontend
+node_modules/
+pii-safeguard-ui/dist/

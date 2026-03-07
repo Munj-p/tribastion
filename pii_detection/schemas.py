@@ -60,6 +60,7 @@ class AuditLogResponse(BaseModel):
 # --- PII Schemas ---
 class DetectRequest(BaseModel):
     text: str
+    mode: str = "redact" # redact, mask, tokenize
 
 class PiiEntity(BaseModel):
     type: str

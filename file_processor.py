@@ -72,12 +72,12 @@ def extract_text(filepath):
             return f.read()
 
 
-def pii_detection(text):
+def pii_detection(text, mode="redact"):
     """
     Calls the FastAPI PII detection endpoint.
     """
     try:
-        response = requests.post("http://localhost:8000/detect_pii", json={"text": text})
+        response = requests.post("http://localhost:8000/detect_pii", json={"text": text, "mode": mode})
         response.raise_for_status()
         return response.json()
     except Exception as e:
@@ -96,7 +96,7 @@ def save_processed(filename, text):
     return output_path
 
 
-def process_file(filepath):
+def process_file(filepath, mode="redact"):
 
     print("Processing:", filepath)
 
@@ -105,7 +105,7 @@ def process_file(filepath):
     ext = detect_file_type(filepath)
 
     # Step 2: PII Detection & Redaction via API
-    pii_response = pii_detection(text)
+    pii_response = pii_detection(text, mode=mode)
     redacted_text = pii_response.get("redacted_text", text)
     metadata = pii_response.get("pii_detected", [])
 
@@ -132,5 +132,6 @@ def process_file(filepath):
 if __name__ == "__main__":
 
     test_file = input("Enter file path: ")
+    mode = input("Enter mode (redact, mask, tokenize) [redact]: ") or "redact"
 
-    process_file(test_file)
+    process_file(test_file, mode=mode)

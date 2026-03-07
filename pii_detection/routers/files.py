@@ -77,7 +77,12 @@ def get_files(search: Optional[str] = None, db: Session = Depends(get_db), curre
     return files
 
 @router.post("/upload")
-async def upload_file(file: UploadFile = File(...), db: Session = Depends(get_db), current_user: models.User = Depends(auth.get_current_active_admin)):
+async def upload_file(
+    file: UploadFile = File(...), 
+    mode: str = "redact", 
+    db: Session = Depends(get_db), 
+    current_user: models.User = Depends(auth.get_current_active_admin)
+):
     if not os.path.exists(UPLOAD_FOLDER):
         os.makedirs(UPLOAD_FOLDER)
     if not os.path.exists(PROCESSED_FOLDER):
@@ -135,7 +140,7 @@ async def upload_file(file: UploadFile = File(...), db: Session = Depends(get_db
         original_text = extract_text(upload_path)
 
         # 4. Detect & Redact
-        result = detect_and_redact_pii(original_text)
+        result = detect_and_redact_pii(original_text, mode=mode)
         redacted_text = result["redacted_text"]
 
         # 5. Save sanitized

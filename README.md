@@ -41,7 +41,7 @@ The platform requires HTTPS for secure browser APIs (Clipboard, Crypto). Generat
 openssl req -x509 -newkey rsa:4096 -keyout cert.key -out cert.crt -days 365 -nodes -subj "/C=US/ST=State/L=City/O=Organization/OU=Unit/CN=localhost"
 ```
 
-### 3. Backend Implementation
+### 3. Backend Setup
 
 ```bash
 # Create a virtual environment
@@ -56,30 +56,31 @@ python3 -m spacy download en_core_web_sm
 
 # Configure Environment
 cp .env.example .env
+```
 
 ### 4. Environment Configuration
+
 Edit the `.env` file with the following required security and integration keys:
 
 #### 🔐 JWT Authentication
 Generate a secure secret key for signing session tokens:
 ```bash
-# Using Python
 python3 -c "import secrets; print(secrets.token_urlsafe(32))"
 ```
-*Paste the output into `JWT_SECRET`.*
+Paste the output into `JWT_SECRET`.
 
 #### 🛡️ VirusTotal Integration (Optional)
 Used for automated malware scanning of uploaded files.
 1. Sign up/Log in at [VirusTotal](https://www.virustotal.com/gui/join-us).
 2. Navigate to your **API Key** section.
-3. *Paste the key into `VT_API_KEY`.*
+3. Paste the key into `VT_API_KEY`.
 
 #### 🔑 File Encryption-at-Rest
 Documents are encrypted before storage. Generate a 32-byte Fernet key:
 ```bash
 python3 -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
 ```
-*Paste the output into `FILE_ENCRYPTION_KEY`.*
+Paste the output into `FILE_ENCRYPTION_KEY`.
 
 #### 📧 SMTP Configuration (Email Sharing)
 Used to send redacted documents via the "Email Sharing" feature.
@@ -88,21 +89,17 @@ Used to send redacted documents via the "Email Sharing" feature.
 - **User**: Your email address.
 - **Password**: If using Gmail, generate an [App Password](https://myaccount.google.com/apppasswords).
 
----
+### 5. Initialize & Start Backend
 
-### 5. Backend Startup
-
-### Initialize Database (Creates tables and default Admin)
 ```bash
+# Initialize Database (Creates tables and default Admin)
 python3 init_db.py
-```
 
 # Start the API
-```bash
 uvicorn pii_detection.api:app --reload --host 0.0.0.0 --port 8000 --ssl-keyfile cert.key --ssl-certfile cert.crt
 ```
 
-### 6. Frontend Implementation
+### 6. Start Frontend
 
 ```bash
 cd pii-safeguard-ui
@@ -124,6 +121,18 @@ Access the platform at `https://localhost:5173`.
 - **Standard Access**: `standard@piisafeguard.com` / `standard`
 
 *(Note: Standard users can be managed via the Identity Control panel in the Admin dashboard)*
+
+---
+
+## 🧬 PII Processing Modes
+
+The platform supports three transformation modes, selectable during file upload:
+
+| Mode | Description | Example |
+|------|-------------|---------|
+| **Redact** | Replaces PII with entity-type labels | `My name is [PERSON]` |
+| **Mask** | Partially obfuscates, preserving format hints | `r***@example.com`, `98******10` |
+| **Tokenize** | Replaces with unique, consistent tokens | `TOKEN_707B6A1C` |
 
 ---
 

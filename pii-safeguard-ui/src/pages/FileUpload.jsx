@@ -34,6 +34,7 @@ function createFileEntry(file) {
 export default function FileUpload() {
   const { token } = useAuth()
   const [queue, setQueue] = useState([])
+  const [mode, setMode] = useState('redact') // redact, mask, tokenize
   const navigate = useNavigate()
 
   const handleFilesSelected = async (files) => {
@@ -48,7 +49,7 @@ export default function FileUpload() {
       formData.append('file', file);
 
       try {
-        const response = await fetch('https://localhost:8000/files/upload', {
+        const response = await fetch(`https://localhost:8000/files/upload?mode=${mode}`, {
           method: 'POST',
           headers: {
             Authorization: `Bearer ${token}`
@@ -66,13 +67,20 @@ export default function FileUpload() {
 
         // Navigate to the scan results page, passing the real data through state
         const basePath = token && JSON.parse(atob(token.split('.')[1])).role.toLowerCase() === 'admin' ? '/admin' : '/user';
-        navigate(`${basePath}/files/${data.id || entryId}`, { state: { scanData: data } });
+        const fileId = data.record?.id || data.id || entryId;
+        navigate(`${basePath}/files/${fileId}`, { state: { scanData: data } });
       } catch (err) {
         setQueue(q => q.map(f => f.id === entryId ? { ...f, status: 'Error', progress: 0 } : f));
         console.error("Upload failed:", err);
       }
     }
   }
+
+  const modes = [
+    { id: 'redact', label: 'Redact PII', desc: 'Replace with labels' },
+    { id: 'mask', label: 'Mask PII', desc: 'Partial obfuscation' },
+    { id: 'tokenize', label: 'Tokenize PII', desc: 'Stable unique tokens' }
+  ]
 
   return (
     <motion.div
@@ -93,6 +101,28 @@ export default function FileUpload() {
             Drag & drop files for high-precision PII detection and automated data sanitization.
           </p>
         </div>
+      </motion.div>
+
+      {/* Mode Selector */}
+      <motion.div variants={itemVariants} className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        {modes.map((m) => (
+          <button
+            key={m.id}
+            onClick={() => setMode(m.id)}
+            className={`p-4 rounded-xl border-2 text-left transition-all duration-300 ${
+              mode === m.id
+                ? 'border-[#E91E63] bg-[#E91E63]/5 ring-4 ring-[#E91E63]/5'
+                : 'border-[#E5E5E5] dark:border-neutral-800 hover:border-[#E91E63]/40'
+            }`}
+          >
+            <div className={`font-bold ${mode === m.id ? 'text-[#E91E63]' : 'text-[#333333] dark:text-white'}`}>
+              {m.label}
+            </div>
+            <div className="text-xs text-[#666666] dark:text-neutral-400 mt-1">
+              {m.desc}
+            </div>
+          </button>
+        ))}
       </motion.div>
 
       <motion.div variants={itemVariants}>

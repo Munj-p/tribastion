@@ -33,9 +33,29 @@ pan_recognizer = PatternRecognizer(
 )
 analyzer.registry.add_recognizer(pan_recognizer)
 
-def detect_and_redact_pii(text: str) -> Dict[str, Any]:
+import uuid
+from presidio_anonymizer.entities import OperatorConfig
+
+def _get_masking_operator(entity_type: str) -> OperatorConfig:
+    """Returns a masking operator tailored for specific entity types."""
+    if entity_type == "EMAIL_ADDRESS":
+        # johndoe@email.com -> j***@email.com
+        return OperatorConfig(
+            "custom",
+            {"lambda": lambda x: x[0] + "***" + x[x.find("@"):] if "@" in x else "***"}
+        )
+    elif entity_type in ["PHONE_NUMBER", "AADHAAR", "PAN", "CREDIT_CARD"]:
+        # Mask middle digits, keep first/last few
+        return OperatorConfig(
+            "custom",
+            {"lambda": lambda x: x[:2] + "*" * (len(x) - 4) + x[-2:] if len(x) > 4 else "*" * len(x)}
+        )
+    return OperatorConfig("mask", {"chars_to_mask": 4, "masking_char": "*", "from_end": True})
+
+def detect_and_redact_pii(text: str, mode: str = "redact") -> Dict[str, Any]:
     """
-    Analyzes the text for PII, redacts it, and returns the structured results.
+    Analyzes the text for PII, applies selected transformation (redact, mask, tokenize),
+    and returns the structured results.
     """
     if not text:
         return {"pii_detected": [], "redacted_text": ""}
@@ -50,15 +70,37 @@ def detect_and_redact_pii(text: str) -> Dict[str, Any]:
     # Analyze
     results = analyzer.analyze(text=text, entities=entities, language="en")
     
-    # Anonymize (redact)
-    anonymized_result = anonymizer.anonymize(text=text, analyzer_results=results)
+    # Configure Operators based on mode
+    operators = {}
+    if mode == "mask":
+        for entity in entities:
+            operators[entity] = _get_masking_operator(entity)
+    elif mode == "tokenize":
+        # Consistent tokenization for same values in the same run
+        token_map = {}
+        def tokenize_val(val):
+            if val not in token_map:
+                token_map[val] = f"TOKEN_{uuid.uuid4().hex[:8].upper()}"
+            return token_map[val]
+        
+        for entity in entities:
+            operators[entity] = OperatorConfig("custom", {"lambda": tokenize_val})
+    else: # Default: redact
+        for entity in entities:
+            operators[entity] = OperatorConfig("replace", {"new_value": f"[{entity}]"})
+
+    # Anonymize (apply transformation)
+    anonymized_result = anonymizer.anonymize(
+        text=text, 
+        analyzer_results=results,
+        operators=operators
+    )
     
     # Format detected PII logic
     detected_list = []
     seen_values = set()
     
     # Priority sort to custom recognizers: AADHAAR and PAN
-    # Let's sort results so that AADHAAR and PAN come first, overriding generic ones
     sorted_results = sorted(results, key=lambda x: 0 if x.entity_type in ["AADHAAR", "PAN"] else 1)
     
     for res in sorted_results:
@@ -69,9 +111,6 @@ def detect_and_redact_pii(text: str) -> Dict[str, Any]:
                 "value": value
             })
             seen_values.add(value)
-        
-    # Group logic to match desired format or uniquely store them
-    # For now, just keeping a flat structure
     
     return {
         "pii_detected": detected_list,
